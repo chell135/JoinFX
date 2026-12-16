@@ -3,10 +3,9 @@ package com.example.joinfx;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraftforge.common.MinecraftForge;
+import net.minecraft.world.level.Level;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
 import java.util.Map;
@@ -20,34 +19,38 @@ public final class JoinFX {
     private final Map<UUID, Integer> activeEffects = new ConcurrentHashMap<>();
 
     public JoinFX() {
-        MinecraftForge.EVENT_BUS.register(this);
+        PlayerEvent.PlayerLoggedInEvent.BUS.addListener(this::onPlayerLogin);
+        PlayerEvent.PlayerLoggedOutEvent.BUS.addListener(this::onPlayerLogout);
+        TickEvent.ServerTickEvent.Post.BUS.addListener(this::onServerTick);
     }
 
-    @SubscribeEvent
-    public void onPlayerLogin(PlayerEvent.PlayerLoggedInEvent event) {
+    private void onPlayerLogin(PlayerEvent.PlayerLoggedInEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
             activeEffects.put(player.getUUID(), 0);
         }
     }
 
-    @SubscribeEvent
-    public void onPlayerLogout(PlayerEvent.PlayerLoggedOutEvent event) {
+    private void onPlayerLogout(PlayerEvent.PlayerLoggedOutEvent event) {
         activeEffects.remove(event.getEntity().getUUID());
     }
 
-    @SubscribeEvent
-    public void onServerTick(TickEvent.ServerTickEvent event) {
-        if (event.phase != TickEvent.Phase.END || activeEffects.isEmpty()) return;
+    private void onServerTick(TickEvent.ServerTickEvent.Post event) {
+        if (activeEffects.isEmpty()) return;
 
         for (Map.Entry<UUID, Integer> entry : activeEffects.entrySet()) {
-            ServerPlayer player = event.getServer().getPlayerList().getPlayer(entry.getKey());
+            ServerPlayer player = event.server().getPlayerList().getPlayer(entry.getKey());
             int age = entry.getValue();
             if (player == null || age >= DURATION_TICKS) {
                 activeEffects.remove(entry.getKey());
                 continue;
             }
 
-            ServerLevel level = player.serverLevel();
+            Level playerLevel = player.level();
+            if (!(playerLevel instanceof ServerLevel level)) {
+                activeEffects.remove(entry.getKey());
+                continue;
+            }
+
             double progress = age / (double) DURATION_TICKS;
             double radius = 0.55 + 0.12 * Math.sin(progress * Math.PI);
             double height = 1.9 * progress;
