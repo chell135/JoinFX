@@ -19,17 +19,21 @@ minecraft {
             systemProperty 'forge.logging.console.level', 'debug'
         }
         register('client')
-        register('server') { args '--nogui' }
+        register('server') {
+            args '--nogui'
+        }
     }
 }
 
 repositories {
-    maven { url = 'https://maven.minecraftforge.net/' }
+    minecraft.mavenizer(it)
+    maven fg.forgeMaven
+    maven fg.minecraftLibsMaven
     mavenCentral()
 }
 
 dependencies {
-    minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
+    implementation minecraft.dependency("net.minecraftforge:forge:${minecraft_version}-${forge_version}")
 }
 
 processResources {
@@ -46,4 +50,8 @@ processResources {
     ]
     inputs.properties replaceProperties
     filesMatching(['META-INF/mods.toml']) { expand replaceProperties }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
 }
